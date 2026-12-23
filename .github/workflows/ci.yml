@@ -1,13 +1,15 @@
 name: CI
 
+# The tests on a Mac are in macos.yml.
 on:
   push:
     branches: [main]
   pull_request:
 
-# A new push to a pull request stops the run for the old one.
+# A new push to a pull request stops the run for the old one. On main, every merge
+# has its own group, so it is always tested and never waits for another one.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -37,19 +39,3 @@ jobs:
       - name: Check the Discord bot
         if: matrix.os == 'ubuntu-latest'
         run: go run ./bot > bot/handbook.json && node --test bot/bot.test.js
-
-  # GitHub can take 15 minutes to find a free Mac, or give up. So the tests run
-  # on a Mac after a merge, where they can't hold up a pull request. There, this
-  # job is skipped, which counts as passed for the rule that protects main. Keep
-  # the name: that rule looks for it.
-  test-macos:
-    name: test (macos-latest)
-    if: github.event_name != 'pull_request'
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - run: go test ./...
-      - run: go build -o oopsdex-bin .
