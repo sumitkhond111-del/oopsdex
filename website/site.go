@@ -24,7 +24,7 @@ var staticFiles embed.FS
 // site is everything the website shows.
 type site struct {
 	files  fs.FS  // the repository
-	url    string // where the website will be, with / at the end
+	URL    string // where the website will be, with / at the end
 	Errors []entry
 	Checks []entry
 }
@@ -89,7 +89,7 @@ func load(files fs.FS, url string) (*site, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &site{files: files, url: url}
+	s := &site{files: files, URL: url}
 	for _, e := range errs {
 		p := entry{Path: "errors/" + e.ID, Title: e.Title, Example: e.Examples[0], WhyTitle: "Cause",
 			Why: markdown(e.Cause), Fix: markdown(e.Fix), Links: e.Links, Summary: summary(e.Cause)}
@@ -191,13 +191,17 @@ type page struct {
 // build returns every file of the website.
 func (s *site) build() (map[string][]byte, error) {
 	files := map[string][]byte{}
+	var addresses []string
 	add := func(name, template string, p page) error {
-		p.Site, p.URL = s, s.url+p.Path
+		p.Site, p.URL = s, s.URL+p.Path
 		if p.Root == "" {
 			p.Root = strings.Repeat("../", strings.Count(p.Path, "/"))
 		}
 		if p.Root == "" {
 			p.Root = "./"
+		}
+		if name != "404.html" {
+			addresses = append(addresses, p.URL)
 		}
 		data, err := render(template, p)
 		files[name] = data
@@ -212,7 +216,7 @@ func (s *site) build() (map[string][]byte, error) {
 		add("security/index.html", "list.html", page{Path: "security/", Title: "All security checks", Groups: groups(s.Checks),
 			Description: fmt.Sprintf("%d security problems in code: the risk, and how to write it safely.", len(s.Checks))}),
 		// GitHub shows it for every wrong address, so it needs full links.
-		add("404.html", "missing.html", page{Root: s.url, Title: "This page doesn't exist"}),
+		add("404.html", "missing.html", page{Root: s.URL, Title: "This page doesn't exist"}),
 	)
 	for _, e := range append(append([]entry{}, s.Errors...), s.Checks...) {
 		title := e.Title
@@ -226,6 +230,7 @@ func (s *site) build() (map[string][]byte, error) {
 		return nil, err
 	}
 
+	files["sitemap.xml"] = sitemap(addresses)
 	if files["search.json"], err = s.searchData(); err != nil {
 		return nil, err
 	}
@@ -243,6 +248,18 @@ func (s *site) build() (map[string][]byte, error) {
 		return err
 	})
 	return files, err
+}
+
+// sitemap lists all pages for search engines.
+func sitemap(addresses []string) []byte {
+	var out bytes.Buffer
+	out.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n" +
+		`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">` + "\n")
+	for _, a := range addresses {
+		fmt.Fprintf(&out, "<url><loc>%s</loc></url>\n", template.HTMLEscapeString(a))
+	}
+	out.WriteString("</urlset>\n")
+	return out.Bytes()
 }
 
 // searchData is what the box on the start page needs to know about each error.

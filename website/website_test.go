@@ -114,6 +114,53 @@ func checkTags(t *testing.T, name, html string) {
 	}
 }
 
+// TestSitemap checks that search engines find every page, and only pages that exist.
+func TestSitemap(t *testing.T) {
+	_, files := buildSite(t)
+	var list struct {
+		URLs []string `xml:"url>loc"`
+	}
+	if err := xml.Unmarshal(files["sitemap.xml"], &list); err != nil {
+		t.Fatal(err)
+	}
+	pages := map[string]bool{}
+	for name := range files {
+		if path.Base(name) == "index.html" {
+			pages[testURL+strings.TrimSuffix(name, "index.html")] = true
+		}
+	}
+	for _, u := range list.URLs {
+		if !pages[u] {
+			t.Errorf("%s is in the sitemap twice or doesn't exist", u)
+		}
+		delete(pages, u)
+	}
+	for u := range pages {
+		t.Errorf("%s is missing in the sitemap", u)
+	}
+}
+
+// TestSharedLinks checks what other websites show for a link to ours.
+func TestSharedLinks(t *testing.T) {
+	_, files := buildSite(t)
+	page := string(files["errors/php/laravel/missing-app-key/index.html"])
+	for _, want := range []string{
+		`property="og:title" content="No application encryption key has been specified"`,
+		`property="og:url" content="` + testURL + `errors/php/laravel/missing-app-key/"`,
+		`property="og:image" content="` + testURL + `preview.png"`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page has no %s", want)
+		}
+	}
+	if len(files["preview.png"]) == 0 {
+		t.Error("preview.png is missing")
+	}
+	if strings.Contains(string(files["404.html"]), "og:") {
+		t.Error("404.html must not look like a page to share")
+	}
+}
+
 func TestMarkdown(t *testing.T) {
 	code := func(s string) string { return `<div class="code"><pre><code>` + s + "</code></pre></div>\n" }
 	for _, tt := range []struct{ name, in, want string }{
