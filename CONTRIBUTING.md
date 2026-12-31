@@ -317,6 +317,23 @@ It needs a test that runs the old version, the new version, and the new version 
 [Add a change that gives no error](labs/README.md#add-a-change-that-gives-no-error). Try to find a
 case where your sentence isn't true: an older app, a new app, or another way to write the code.
 
+## Adding a sign of malware
+
+`oopsdex guard` looks for things that malware does and good programs almost never. Each sign is a file in
+[`handbook/guard/`](handbook/guard): in `start/` for the command of a program that starts by itself, and
+in `install/` for a script of an npm package. Copy one, like
+[`runs-from-the-internet.md`](handbook/guard/start/runs-from-the-internet.md).
+
+- `match` finds the command. Write it in small letters: it then finds capital letters too.
+- `unsafe` has commands with the sign, at least one for each `match`. `safe` has commands of good programs
+  that look similar. No sign may find them.
+- The first of the `links` says where this is described, for example at [MITRE ATT&CK](https://attack.mitre.org).
+- Never use a real address or a real program of malware. Take `203.0.113.24`, which belongs to nobody,
+  and write only the command, not what it loads.
+
+A sign that also finds good programs is worse than none, because people stop reading. So look at your own
+computer with `go run . guard` first.
+
 ## Writing a plugin with a check
 
 A check in the handbook looks for a pattern in a line, or for a setting in a YAML file. If yours
@@ -438,6 +455,38 @@ links: https://documentation.mailgun.com/docs/mailgun/api-reference/api-overview
 
 Use `*` only if the company controls every name behind it, or add `shared: yes`. Otherwise a
 stranger's address would be shown as known. Try it with `go run . watch <folder>`.
+
+## Adding a malware family
+
+The page [Malware, in simple words](https://oopsdex.ultradevx.dev/malware/) explains each family of
+malware that has a name. Each one is a small file in [`handbook/malware/`](handbook/malware), in the
+folder of what it mainly does, like `stealer/` or `ransomware/`:
+
+```markdown
+---
+title: Lumma Stealer
+names: LummaStealer
+systems: Windows
+since: 2022
+links: https://attack.mitre.org/software/S1213
+---
+
+## What it does
+Steals passwords, cookies and crypto wallet data from your browsers and takes screenshots. It comes
+with cracked software and fake emails, and the stolen data is sold to other criminals.
+```
+
+- **One or two sentences** in simple words. Say what it does to a person, and what is special about it.
+  Leave out countries and governments.
+- **Only what a source says.** The first link is that source: a security company, a CERT or MITRE ATT&CK.
+- `names` are other names for the same malware, `since` is the year when it was found first. Leave a
+  line out if you don't know it.
+- **Look it up first,** because the same malware often has several names. The test also finds a name that
+  is there twice.
+- `file`, `task`, `service`, `run` and `launchagent` are exact names that only this malware uses, like
+  `task: 'TVInstallRestore'`. A name that a good program could have doesn't belong there.
+
+Never add a file, a sample or an address of real malware.
 
 ## Adding a list of packages
 
